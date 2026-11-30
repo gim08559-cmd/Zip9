@@ -1,4 +1,4 @@
-const VERSION = 'zip9-static-v2';
+const VERSION = 'zip9-static-v2.1';
 const STATIC_FILES = ['./','./index.html','./styles.css','./app.js','./logic.js','./manifest.webmanifest','./assets/zip9-mark.svg','./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable-512.png','./assets/zip9-icon-v2-192.png','./assets/zip9-icon-v2-512.png','./assets/zip9-icon-v2-maskable.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(STATIC_FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()));
