@@ -266,7 +266,7 @@ async function saveHouseRecord(data){
   const id=data.get('id');let h=id?getHouse(id):null;
   if(h){h.name=String(data.get('name')||'').trim();h.visitedOn=String(data.get('visitedOn')||'');h.address=String(data.get('address')||'').trim();h.deposit=number(data.get('deposit'));h.rent=number(data.get('rent'));h.maintenance=number(data.get('maintenance'));h.propertyType=String(data.get('propertyType')||'주택');h.updatedAt=new Date().toISOString();}
   else{h=createHouse({name:String(data.get('name')||''),visitedOn:String(data.get('visitedOn')||''),address:String(data.get('address')||''),deposit:data.get('deposit'),rent:data.get('rent'),maintenance:data.get('maintenance'),propertyType:String(data.get('propertyType')||'주택')});}
-  try{await dbPut(STORE_HOUSES,h);closeModal();if(!id){selectedHouseId=h.id;currentView='detail';detailTab='info';}await reloadData();toast(id?'집 정보를 수정했습니다.':'새 집 기록을 저장했습니다.');}
+  try{await dbPut(STORE_HOUSES,h);if(!id){selectedHouseId=h.id;currentView='detail';detailTab='info';}await reloadData();closeModal();toast(id?'집 정보를 수정했습니다.':'새 집 기록을 저장했습니다.');}
   catch(e){handleStorageError(e);}
 }
 async function persistHouse(h,message='변경사항을 저장했습니다.'){
@@ -475,19 +475,25 @@ document.addEventListener('click',async event=>{
 // Forms save structured records to IndexedDB.
 document.addEventListener('submit',async event=>{
   const form=event.target;
-  if(form.id==='house-form'||form.id==='house-info-form'){
-    event.preventDefault();const data=new FormData(form);if(form.id==='house-info-form')data.set('id',form.elements.id.value);await saveHouseRecord(data);return;
+  const formId=form.getAttribute('id');
+  if(formId==='house-form'||formId==='house-info-form'){
+    event.preventDefault();
+    const button=form.querySelector('button[type=submit]');
+    if(button?.disabled)return;
+    if(button)button.disabled=true;
+    try{const data=new FormData(form);await saveHouseRecord(data);}catch(error){handleStorageError(error);}finally{if(button)button.disabled=false;}
+    return;
   }
-  if(form.id==='memo-form'){
+  if(formId==='memo-form'){
     event.preventDefault();const h=getHouse(selectedHouseId);if(h){h.memo=String(new FormData(form).get('memo')||'');await persistHouse(h,'메모를 저장했습니다.');}return;
   }
-  if(form.id==='new-defect-form'){
+  if(formId==='new-defect-form'){
     event.preventDefault();const h=getHouse(selectedHouseId);if(h){const d=new FormData(form);h.defects||=[];h.defects.unshift({id:makeId(),title:String(d.get('title')||'').trim(),room:String(d.get('room')||'기타'),priority:String(d.get('priority')||'보통'),status:String(d.get('status')||'미해결'),note:String(d.get('note')||''),createdAt:new Date().toISOString()});await persistHouse(h,'하자를 기록했습니다.');}return;
   }
   if(form.classList.contains('defect-edit-form')){
     event.preventDefault();const h=getHouse(selectedHouseId);const defect=h?.defects?.find(d=>d.id===form.dataset.defectId);if(h&&defect){const d=new FormData(form);defect.title=String(d.get('title')||'').trim();defect.room=String(d.get('room')||'기타');defect.priority=String(d.get('priority')||'보통');defect.status=String(d.get('status')||'미해결');defect.note=String(d.get('note')||'');await persistHouse(h,'하자 내용을 수정했습니다.');}return;
   }
-  if(form.id==='contract-terms-form'){
+  if(formId==='contract-terms-form'){
     event.preventDefault();const h=selectedContractHouse();if(h){ensureContract(h);const d=new FormData(form);const terms={};for(const [key,value] of d.entries())terms[key]=['deposit','rent','maintenance','brokerFee'].includes(key)?number(value):String(value);h.contract.terms=terms;contractStep=3;h.contract.step=3;await persistHouse(h,'계약 조건을 저장했습니다. 다음 단계에서 특약을 정리하세요.');}return;
   }
 });
